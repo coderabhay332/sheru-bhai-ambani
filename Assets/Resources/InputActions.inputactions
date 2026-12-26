@@ -1,0 +1,55 @@
+{
+    "name": "InputActions",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "6c1f0c7e-5d0b-4c43-9a5b-2a1f0e5f7a01",
+            "actions": [
+                { "name": "Move", "type": "Value", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1001", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Look", "type": "Value", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1002", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Jump", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1003", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Attack", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1004", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "EnterVehicle", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1005", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Nitro", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1006", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "HandBrake", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1007", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "NextWeapon", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1008", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Roll", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1009", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Sprint", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1010", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Radio", "type": "Button", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1011", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Brake", "type": "Value", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1012", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Throttle", "type": "Value", "id": "b1a8b6e2-0f4c-4a43-8f63-6d0f7c1a1013", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true }
+            ],
+            "bindings": [
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000001", "path": "<Gamepad>/leftStick", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": false },
+                { "name": "WASD", "id": "c0000000-0000-0000-0000-000000000002", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "c0000000-0000-0000-0000-000000000003", "path": "<Keyboard>/w", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "down", "id": "c0000000-0000-0000-0000-000000000004", "path": "<Keyboard>/s", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "left", "id": "c0000000-0000-0000-0000-000000000005", "path": "<Keyboard>/a", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "right", "id": "c0000000-0000-0000-0000-000000000006", "path": "<Keyboard>/d", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000010", "path": "<Gamepad>/rightStick", "interactions": "", "processors": "scaleVector2(x=1,y=1)", "groups": "", "action": "Look", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000011", "path": "<Mouse>/delta", "interactions": "", "processors": "scaleVector2(x=0.05,y=0.05)", "groups": "", "action": "Look", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000020", "path": "<Keyboard>/space", "interactions": "", "processors": "", "groups": "", "action": "Jump", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000021", "path": "<Gamepad>/buttonSouth", "interactions": "", "processors": "", "groups": "", "action": "Jump", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000030", "path": "<Mouse>/leftButton", "interactions": "", "processors": "", "groups": "", "action": "Attack", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000031", "path": "<Gamepad>/buttonWest", "interactions": "", "processors": "", "groups": "", "action": "Attack", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000040", "path": "<Keyboard>/f", "interactions": "", "processors": "", "groups": "", "action": "EnterVehicle", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000041", "path": "<Gamepad>/buttonNorth", "interactions": "", "processors": "", "groups": "", "action": "EnterVehicle", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000050", "path": "<Keyboard>/leftShift", "interactions": "", "processors": "", "groups": "", "action": "Nitro", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000051", "path": "<Gamepad>/leftShoulder", "interactions": "", "processors": "", "groups": "", "action": "Nitro", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000060", "path": "<Keyboard>/space", "interactions": "", "processors": "", "groups": "", "action": "HandBrake", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000061", "path": "<Gamepad>/buttonEast", "interactions": "", "processors": "", "groups": "", "action": "HandBrake", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000070", "path": "<Keyboard>/q", "interactions": "", "processors": "", "groups": "", "action": "NextWeapon", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000071", "path": "<Gamepad>/rightShoulder", "interactions": "", "processors": "", "groups": "", "action": "NextWeapon", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000080", "path": "<Keyboard>/c", "interactions": "", "processors": "", "groups": "", "action": "Roll", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000081", "path": "<Gamepad>/buttonEast", "interactions": "", "processors": "", "groups": "", "action": "Roll", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000090", "path": "<Keyboard>/leftShift", "interactions": "", "processors": "", "groups": "", "action": "Sprint", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-000000000091", "path": "<Gamepad>/leftStickPress", "interactions": "", "processors": "", "groups": "", "action": "Sprint", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-0000000000a0", "path": "<Keyboard>/r", "interactions": "", "processors": "", "groups": "", "action": "Radio", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-0000000000a1", "path": "<Gamepad>/dpad/up", "interactions": "", "processors": "", "groups": "", "action": "Radio", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-0000000000b0", "path": "<Gamepad>/leftTrigger", "interactions": "", "processors": "", "groups": "", "action": "Brake", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "c0000000-0000-0000-0000-0000000000c0", "path": "<Gamepad>/rightTrigger", "interactions": "", "processors": "", "groups": "", "action": "Throttle", "isComposite": false, "isPartOfComposite": false }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

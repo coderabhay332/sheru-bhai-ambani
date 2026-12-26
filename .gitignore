@@ -1,0 +1,8 @@
+Library/
+Temp/
+obj/
+Logs/
+*.suo
+*.userprefs
+.DS_Store
+Builds/
