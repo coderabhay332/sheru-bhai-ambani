@@ -47,11 +47,11 @@ public static class SheruPrefabWirer
         int n = 0;
         foreach (var p in Cars) n += Edit(p, WireCar);
         foreach (var p in Bikes) n += Edit(p, WireBike);
-        foreach (var p in Pedestrians) n += Edit(p, g => WirePed(g, "NPCController", NPCRole.Civilian, WeaponType.Unarmed));
-        foreach (var p in Bodyguards) n += Edit(p, g => WirePed(g, "CustomNPCController", NPCRole.Gangster, WeaponType.Pistol));
-        foreach (var p in BikeDrivers) n += Edit(p, g => WirePed(g, "NPCBikeController", NPCRole.Civilian, WeaponType.Unarmed));
-        foreach (var p in CarDrivers) n += Edit(p, g => WirePed(g, "CarDriverController", NPCRole.Civilian, WeaponType.Unarmed));
-        foreach (var p in Police) n += Edit(p, g => WirePed(g, "Police_AnimatorController", NPCRole.Police, WeaponType.Pistol));
+        foreach (var p in Pedestrians) n += Edit(p, g => WirePed(g, "NPCController", PedRole.Civilian, WeaponType.Unarmed));
+        foreach (var p in Bodyguards) n += Edit(p, g => WirePed(g, "CustomNPCController", PedRole.Gangster, WeaponType.Pistol));
+        foreach (var p in BikeDrivers) n += Edit(p, g => WirePed(g, "NPCBikeController", PedRole.Civilian, WeaponType.Unarmed));
+        foreach (var p in CarDrivers) n += Edit(p, g => WirePed(g, "CarDriverController", PedRole.Civilian, WeaponType.Unarmed));
+        foreach (var p in Police) n += Edit(p, g => WirePed(g, "Police_AnimatorController", PedRole.Police, WeaponType.Pistol));
         foreach (var p in Animals) n += Edit(p, WireAnimal);
         foreach (var p in Weapons) n += Edit(p, WireWeapon);
         AssetDatabase.SaveAssets();
@@ -194,7 +194,7 @@ public static class SheruPrefabWirer
     }
 
     // ---------- NPCs ----------
-    static void WirePed(GameObject g, string ctrl, NPCRole role, WeaponType weapon)
+    static void WirePed(GameObject g, string ctrl, PedRole role, WeaponType weapon)
     {
         var npc = Ensure<PedNPCTree>(g);
         npc.role = role;
@@ -206,7 +206,7 @@ public static class SheruPrefabWirer
     static void WireAnimal(GameObject g)
     {
         var npc = Ensure<AnimalNPCTree>(g);
-        npc.role = NPCRole.Animal;
+        npc.role = PedRole.Animal;
         npc.poolKey = g.name;
         npc.kind = g.name.StartsWith("Donkey") ? AnimalNPCTree.AnimalKind.Cow
                  : g.name.StartsWith("Deer") ? AnimalNPCTree.AnimalKind.Goat : AnimalNPCTree.AnimalKind.Dog;

@@ -50,7 +50,7 @@ public class PlayerCameraPos : MonoBehaviour
 
     void Awake()
     {
-        if (player == null) player = FindFirstObjectByType<PlayerController>();
+        if (player == null) player = FindAnyObjectByType<PlayerController>();
         proxy = new GameObject("CameraFollowProxy").transform;
     }
 

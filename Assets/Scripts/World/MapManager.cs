@@ -281,9 +281,9 @@ public class MapManager : MonoBehaviour
             foreach (var n in mgr.ActiveNPCs)
             {
                 if (n == null || n.IsDead) continue;
-                bool police = n.role == NPCRole.Police && WantedSystem.Level > 0;
-                bool hostile = n.IsHostileToPlayer && n.role != NPCRole.Police;
-                bool follower = n.role == NPCRole.Follower;
+                bool police = n.role == PedRole.Police && WantedSystem.Level > 0;
+                bool hostile = n.IsHostileToPlayer && n.role != PedRole.Police;
+                bool follower = n.role == PedRole.Follower;
                 if (!police && !hostile && !follower) continue;
                 live.Add(n.transform);
                 if (!autoMarkers.ContainsKey(n.transform))

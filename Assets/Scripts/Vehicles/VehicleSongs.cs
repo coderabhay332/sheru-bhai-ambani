@@ -1,154 +1,131 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
-/// In-vehicle radio. Each station is its own looping AudioSource so switching keeps
-/// "live" playback position. Fades in when the player enters and out when they exit.
+/// In-vehicle radio. Starts when the player gets in, stops when they get out, and cycles through
+/// <see cref="audioClips"/>. The song icon is tinted to show whether the radio is on.
 /// </summary>
 public class VehicleSongs : MonoBehaviour
 {
-    [Serializable]
-    public class Station
-    {
-        public string name = "Station";
-        public AudioClip[] tracks;
-        [NonSerialized] public AudioSource source;
-        [NonSerialized] public int trackIndex;
-    }
+    public AudioSource audioSource;
+    public AudioClip[] audioClips = new AudioClip[0];
+    int currentAudioClipIndex;
+    public Image vehicleSongIconImage;
+    public Color activatedDriftColor = new Color(1f, 0.6f, 0f);
+    public Color deactivatedDriftColor = Color.white;
 
-    public List<Station> stations = new List<Station>();
     [Range(0f, 1f)] public float volume = 0.6f;
-    public float fadeDuration = 0.8f;
-    [Tooltip("-1 = radio off.")]
-    public int currentStation = 0;
-    [Tooltip("Load stations from Resources/Radio/<StationName>/ when the list is empty.")]
+    [Tooltip("Load clips from Resources/Radio when none are assigned.")]
     public bool autoLoadFromResources = true;
 
+    /// <summary>Raised with the current track name (or "Radio Off") so the HUD can show it.</summary>
     public static event Action<string> OnStationChanged;
 
     VehicleBase vehicle;
-    Coroutine fadeRoutine;
-    float masterFade;
+    bool songEnabled = true;
+    bool playing;
 
-    public string CurrentStationName =>
-        currentStation >= 0 && currentStation < stations.Count ? stations[currentStation].name : "Radio Off";
+    public bool IsPlaying => playing;
+    public string CurrentTrackName =>
+        playing && audioClips.Length > 0 && audioClips[currentAudioClipIndex] != null ? audioClips[currentAudioClipIndex].name : "Radio Off";
 
     void Awake()
     {
         vehicle = GetComponentInParent<VehicleBase>();
-        if (stations.Count == 0 && autoLoadFromResources) LoadFromResources();
-        foreach (var st in stations) CreateSource(st);
+        if ((audioClips == null || audioClips.Length == 0) && autoLoadFromResources)
+            audioClips = Resources.LoadAll<AudioClip>("Radio");
+        if (audioSource == null)
+        {
+            audioSource = gameObject.AddComponent<AudioSource>();
+            audioSource.playOnAwake = false;
+            audioSource.spatialBlend = 0f;
+        }
+        audioSource.loop = false;
+        audioSource.volume = volume;
+        if (audioClips.Length > 0) currentAudioClipIndex = UnityEngine.Random.Range(0, audioClips.Length);
     }
 
     void OnEnable()
     {
+        if (vehicle == null) vehicle = GetComponentInParent<VehicleBase>();
         if (vehicle == null) return;
-        vehicle.OnPlayerEntered += HandleEnter;
-        vehicle.OnPlayerExited += HandleExit;
+        vehicle.OnPlayerEntered += HandleEntered;
+        vehicle.OnPlayerExited += HandleExited;
     }
 
     void OnDisable()
     {
-        if (vehicle == null) return;
-        vehicle.OnPlayerEntered -= HandleEnter;
-        vehicle.OnPlayerExited -= HandleExit;
+        if (vehicle != null)
+        {
+            vehicle.OnPlayerEntered -= HandleEntered;
+            vehicle.OnPlayerExited -= HandleExited;
+        }
+        OnHandleVehicleSong(false);
     }
 
-    void LoadFromResources()
+    void HandleEntered(VehicleBase v) => OnHandleVehicleSong(songEnabled);
+
+    void HandleExited(VehicleBase v) => OnHandleVehicleSong(false);
+
+    /// <summary>Starts or stops playback (called on enter/exit).</summary>
+    public void OnHandleVehicleSong(bool playSong)
     {
-        var all = Resources.LoadAll<AudioClip>("Radio");
-        if (all == null || all.Length == 0) return;
-        // Group clips into stations of up to 4 tracks each.
-        const int perStation = 4;
-        for (int i = 0; i < all.Length; i += perStation)
+        if (audioSource == null) return;
+        if (playSong && audioClips != null && audioClips.Length > 0)
         {
-            int n = Mathf.Min(perStation, all.Length - i);
-            var tracks = new AudioClip[n];
-            Array.Copy(all, i, tracks, 0, n);
-            stations.Add(new Station { name = "FM " + (91.1f + stations.Count * 2.4f).ToString("0.0"), tracks = tracks });
+            currentAudioClipIndex = Mathf.Clamp(currentAudioClipIndex, 0, audioClips.Length - 1);
+            ToggleVehicleSong(true);
+        }
+        else
+        {
+            if (audioSource.isPlaying) audioSource.Stop();
+            playing = false;
+            UpdateIcon();
+            OnStationChanged?.Invoke(CurrentTrackName);
         }
     }
 
-    void CreateSource(Station st)
+    public void NextAudioClip()
     {
-        var src = gameObject.AddComponent<AudioSource>();
-        src.playOnAwake = false;
-        src.loop = false;
-        src.spatialBlend = 0f;
-        src.volume = 0f;
-        st.source = src;
-        st.trackIndex = st.tracks != null && st.tracks.Length > 0 ? UnityEngine.Random.Range(0, st.tracks.Length) : 0;
+        if (audioClips == null || audioClips.Length == 0) return;
+        currentAudioClipIndex = (currentAudioClipIndex + 1) % audioClips.Length;
+        if (playing) ToggleVehicleSong(true);
+    }
+
+    /// <summary>Radio button: on plays the current clip, off stops it (remembered for the next ride).</summary>
+    public void ToggleVehicleSong(bool isPlaying)
+    {
+        songEnabled = isPlaying;
+        playing = isPlaying && audioClips != null && audioClips.Length > 0 && audioSource != null;
+        if (playing)
+        {
+            audioSource.clip = audioClips[currentAudioClipIndex];
+            audioSource.volume = volume;
+            if (audioSource.clip != null) audioSource.Play();
+        }
+        else if (audioSource != null) audioSource.Stop();
+        UpdateIcon();
+        OnStationChanged?.Invoke(CurrentTrackName);
+    }
+
+    void UpdateIcon()
+    {
+        if (vehicleSongIconImage != null) vehicleSongIconImage.color = playing ? activatedDriftColor : deactivatedDriftColor;
     }
 
     void Update()
     {
-        if (vehicle != null && vehicle.IsPlayerDriven && GameInput.Pressed(GameInput.Radio)) NextStation();
-
-        // Keep each station "broadcasting" by advancing tracks even when muted.
-        for (int i = 0; i < stations.Count; i++)
+        if (vehicle == null || !vehicle.IsPlayerDriven) return;
+        // Radio key: off -> next track ... -> off is handled as next track while on, toggle on while off.
+        if (GameInput.Pressed(GameInput.Radio))
         {
-            var st = stations[i];
-            if (st.source == null || st.tracks == null || st.tracks.Length == 0) continue;
-            if (masterFade > 0f && !st.source.isPlaying) PlayTrack(st);
-            float target = (i == currentStation ? volume : 0f) * masterFade;
-            st.source.volume = target;
+            if (!playing) ToggleVehicleSong(true);
+            else if (currentAudioClipIndex == audioClips.Length - 1) ToggleVehicleSong(false);
+            else NextAudioClip();
         }
-    }
-
-    void PlayTrack(Station st)
-    {
-        st.trackIndex = (st.trackIndex + 1) % st.tracks.Length;
-        st.source.clip = st.tracks[st.trackIndex];
-        if (st.source.clip != null) st.source.Play();
-    }
-
-    public void NextStation()
-    {
-        if (stations.Count == 0) return;
-        currentStation++;
-        if (currentStation >= stations.Count) currentStation = -1;
-        OnStationChanged?.Invoke(CurrentStationName);
-    }
-
-    public void SetStation(int index)
-    {
-        currentStation = Mathf.Clamp(index, -1, stations.Count - 1);
-        OnStationChanged?.Invoke(CurrentStationName);
-    }
-
-    void HandleEnter(VehicleBase v)
-    {
-        Fade(1f);
-        OnStationChanged?.Invoke(CurrentStationName);
-    }
-
-    void HandleExit(VehicleBase v) => Fade(0f);
-
-    void Fade(float target)
-    {
-        if (fadeRoutine != null) StopCoroutine(fadeRoutine);
-        fadeRoutine = StartCoroutine(FadeRoutine(target));
-    }
-
-    IEnumerator FadeRoutine(float target)
-    {
-        float start = masterFade;
-        float t = 0f;
-        while (t < fadeDuration)
-        {
-            t += Time.unscaledDeltaTime;
-            masterFade = Mathf.Lerp(start, target, t / fadeDuration);
-            yield return null;
-        }
-        masterFade = target;
-        if (target <= 0f)
-        {
-            // Radio is off while nobody is driving; playback resumes on the next track when re-entered.
-            foreach (var st in stations)
-                if (st.source != null) st.source.Stop();
-        }
-        fadeRoutine = null;
+        // Auto-advance when a track finishes.
+        if (playing && audioSource != null && !audioSource.isPlaying && audioSource.clip != null && Application.isFocused)
+            NextAudioClip();
     }
 }

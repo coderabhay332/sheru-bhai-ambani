@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Akshat;
 using UnityEngine;
 
 /// <summary>
@@ -132,7 +133,7 @@ public class UiCarSpawner : MonoBehaviour
 
     void FindSpawnPose(out Vector3 pos, out Quaternion rot)
     {
-        Transform p = player != null ? player : (FindFirstObjectByType<PlayerController>()?.transform);
+        Transform p = player != null ? player : (FindAnyObjectByType<PlayerController>()?.transform);
         Vector3 basePos = p != null ? p.position : Vector3.zero;
         Vector3 fwd = p != null ? p.forward : Vector3.forward;
         fwd.y = 0f;

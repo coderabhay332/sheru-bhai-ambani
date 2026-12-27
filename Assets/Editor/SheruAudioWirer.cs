@@ -39,16 +39,14 @@ public static class SheruAudioWirer
         return "Sport2_Idle.ogg";
     }
 
-    static VehicleSongs.Station[] BuildStations()
+    static AudioClip[] BuildStations()
     {
-        var azteca = Directory.GetFiles("Assets/Audio", "*Azteca*.ogg").OrderBy(p => p).Select(p => AssetDatabase.LoadAssetAtPath<AudioClip>(p.Replace('\\', '/'))).Where(c => c != null).ToArray();
-        var cyber = Directory.GetFiles("Assets/Audio", "Cyberpunk*.ogg").Select(p => AssetDatabase.LoadAssetAtPath<AudioClip>(p.Replace('\\', '/'))).Where(c => c != null).ToArray();
+        var azteca = Directory.GetFiles("Assets/Audio", "*Azteca*.ogg").OrderBy(p => p).Select(p => AssetDatabase.LoadAssetAtPath<AudioClip>(p.Replace('\\', '/'))).Where(c => c != null);
+        var cyber = Directory.GetFiles("Assets/Audio", "Cyberpunk*.ogg").OrderBy(p => p).Select(p => AssetDatabase.LoadAssetAtPath<AudioClip>(p.Replace('\\', '/'))).Where(c => c != null);
         var tokyo = Clip("Tokyo Drift - Teriyaki Boyz _Bass Boosted_.ogg");
-        var list = new System.Collections.Generic.List<VehicleSongs.Station>();
-        if (azteca.Length > 0) list.Add(new VehicleSongs.Station { name = "Azteca FM", tracks = azteca });
-        var sport = cyber.Concat(tokyo != null ? new[] { tokyo } : new AudioClip[0]).ToArray();
-        if (sport.Length > 0) list.Add(new VehicleSongs.Station { name = "Cyberpunk Sport", tracks = sport });
-        return list.ToArray();
+        var all = azteca.Concat(cyber).ToList();
+        if (tokyo != null) all.Add(tokyo);
+        return all.ToArray();
     }
 
     static int Edit(string name, System.Action<GameObject> wire)
@@ -61,7 +59,7 @@ public static class SheruAudioWirer
         return 1;
     }
 
-    static void WireVehicle(GameObject g, string engineClip, VehicleSongs.Station[] stations)
+    static void WireVehicle(GameObject g, string engineClip, AudioClip[] stations)
     {
         AudioSource engine = null;
         var car = g.GetComponent<CarController>();
@@ -91,8 +89,9 @@ public static class SheruAudioWirer
 
         if (engine != null) { engine.clip = Clip(engineClip) ?? Clip("E36_Idle.ogg"); engine.loop = true; engine.playOnAwake = false; }
 
-        var songs = g.GetComponent<VehicleSongs>() ?? g.AddComponent<VehicleSongs>();
-        songs.stations = stations.Select(s => new VehicleSongs.Station { name = s.name, tracks = s.tracks }).ToList();
+        var songs = g.GetComponent<VehicleSongs>();
+        if (songs == null) songs = g.AddComponent<VehicleSongs>();
+        songs.audioClips = stations.ToArray();
         songs.autoLoadFromResources = false;
     }
 

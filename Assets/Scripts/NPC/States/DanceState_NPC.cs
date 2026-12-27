@@ -1,16 +1,33 @@
 using UnityEngine;
 
-/// <summary>Dance in place. Without an animation the NPC sways and spins slowly.</summary>
-public class DanceState_NPC : AmbientAnimState
+/// <summary>Dances on the spot (ambient or when asked by the player), then idles.</summary>
+public class DanceState_NPC : EnemyState
 {
-    public DanceState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.DanceState;
-    protected override int AnimBool => AnimParams.Dance;
+    float danceTimer;
 
-    public override void Tick()
+    public DanceState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
+
+    public override void Enter()
     {
-        if (npc.Anim == null || !npc.Anim.HasParam(AnimParams.Dance))
-            npc.transform.Rotate(0f, Mathf.Sin(Elapsed * 4f) * 120f * Time.deltaTime, 0f);
-        base.Tick();
+        base.Enter();
+        StopAgent();
+        danceTimer = Random.Range(6f, 10f);
+        SetFloat("DanceIndex", Random.Range(0, 4));
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        if (enemy.npcHelper.isHit || enemy.npcHelper.isInAttackMode) { stateMachine.ChangeState(enemy.recoveryState); return; }
+        if (enemy.npcHelper.isInteracting && enemy.player != null) enemy.FaceTarget(enemy.player.position);
+        danceTimer -= Time.deltaTime;
+        if (danceTimer <= 0f)
+            stateMachine.ChangeState(enemy.enableFollowing ? (EnemyState)enemy.readyToFollowState : enemy.idleState);
+    }
+
+    public override void Exit()
+    {
+        base.Exit();
+        enemy.npcHelper.isInteracting = false;
     }
 }

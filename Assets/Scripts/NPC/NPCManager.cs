@@ -3,9 +3,17 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
+/// <summary>Pool entry for a state-machine <see cref="Enemy"/> NPC.</summary>
+public struct NPCSpawnData
+{
+    public GameObject npc;
+    public Enemy enemy;
+}
+
 /// <summary>
 /// Pools and streams pedestrians, animals, police and traffic around the player.
 /// NPCs spawn in a ring outside the camera view and are recycled when far away.
+/// Also streams the state-machine <see cref="Enemy"/> NPCs from <see cref="npcPrefabs"/>.
 /// </summary>
 public class NPCManager : MonoBehaviour
 {
@@ -36,6 +44,31 @@ public class NPCManager : MonoBehaviour
     public int prewarmPerType = 6;
 
     public Transform player;
+
+    [Header("Enemy NPCs (state machine)")]
+    public List<GameObject> npcPrefabs = new List<GameObject>();
+    public Transform playerTransform;
+    public int poolSize = 15;
+    [Tooltip("Enemy NPCs farther than this from the player are deactivated.")]
+    public float activationDistance = 90f;
+    public float spawnHeightOffset = 0.1f;
+    public float minDistanceFromPlayer = 30f;
+    public Queue<NPCSpawnData> allNPCs = new Queue<NPCSpawnData>();
+    public List<NPCSpawnData> activeNpcs = new List<NPCSpawnData>();
+    public int npcPoolCount;
+    public List<Vector3> successPositions = new List<Vector3>();
+    public List<Transform> predefinedPositions = new List<Transform>();
+    public LayerMask groundLayer = ~0;
+    Akshat.Player playerScript;
+    Vector3 cachePlayerPosition;
+    WaitForSeconds waitTwoSeconds;
+    WaitForSeconds waitThreeSeconds;
+    int _totalInstantiatedCount;
+    float _sqrMinDistanceFromPlayer;
+    float _sqrDeactivationDistance;
+    int predefinedPositionsIndex;
+    Coroutine enemyRoutine;
+
     public IReadOnlyList<NPCBase> ActiveNPCs => active;
     public IReadOnlyList<VehicleBase> TrafficVehicles => traffic;
     public int ActivePolice { get; private set; }
@@ -68,9 +101,180 @@ public class NPCManager : MonoBehaviour
     public void Initialize(Transform target)
     {
         player = target;
+        playerTransform = target;
         Prewarm();
         if (manageRoutine != null) StopCoroutine(manageRoutine);
         manageRoutine = StartCoroutine(ManageNPCsCoroutine());
+        StartEnemyStreaming();
+    }
+
+    // ---------------- Enemy NPC streaming ----------------
+
+    void Start()
+    {
+        // Scenes that place an NPCManager with a player transform but never call Initialize still stream enemies.
+        if (playerTransform == null) playerTransform = player;
+        if (playerTransform != null && enemyRoutine == null) StartEnemyStreaming();
+    }
+
+    void StartEnemyStreaming()
+    {
+        if (npcPrefabs == null || npcPrefabs.Count == 0) return;
+        playerScript = Akshat.Player.Instance != null ? Akshat.Player.Instance : Akshat.Player.Find();
+        waitTwoSeconds = new WaitForSeconds(2f);
+        waitThreeSeconds = new WaitForSeconds(3f);
+        _sqrMinDistanceFromPlayer = minDistanceFromPlayer * minDistanceFromPlayer;
+        _sqrDeactivationDistance = activationDistance * activationDistance;
+        if (enemyRoutine != null) StopCoroutine(enemyRoutine);
+        enemyRoutine = StartCoroutine(ManageNPCs());
+    }
+
+    IEnumerator ManageNPCs()
+    {
+        while (_totalInstantiatedCount < poolSize)
+        {
+            CreateNewNPCInPool();
+            if (_totalInstantiatedCount % 3 == 0) yield return null; // spread instantiation over frames
+        }
+        yield return waitTwoSeconds;
+        while (true)
+        {
+            if (playerTransform == null) playerTransform = player;
+            if (playerTransform != null)
+            {
+                cachePlayerPosition = playerTransform.position;
+                DeactivateFarNPCs();
+                int spawnsThisTick = 0;
+                while (allNPCs.Count > 0 && activeNpcs.Count < poolSize && spawnsThisTick < 3)
+                {
+                    Vector3 pos;
+                    if (!TryEnemySpawnPoint(out pos)) break;
+                    var data = allNPCs.Dequeue();
+                    if (data.npc == null) continue;
+                    SetInitialLocation(data, data.npc, pos);
+                    ActivateNPC(data, data.npc);
+                    spawnsThisTick++;
+                }
+            }
+            yield return activeNpcs.Count >= poolSize ? waitThreeSeconds : waitTwoSeconds;
+        }
+    }
+
+    void CreateNewNPCInPool()
+    {
+        var prefab = npcPrefabs[_totalInstantiatedCount % npcPrefabs.Count];
+        _totalInstantiatedCount++;
+        if (prefab == null) return;
+        var go = Instantiate(prefab, poolRoot);
+        go.SetActive(false);
+        var enemy = go.GetComponent<Enemy>();
+        if (enemy != null) enemy.nPCManager = this;
+        allNPCs.Enqueue(new NPCSpawnData { npc = go, enemy = enemy });
+        npcPoolCount = allNPCs.Count;
+    }
+
+    void DeactivateFarNPCs()
+    {
+        for (int i = activeNpcs.Count - 1; i >= 0; i--)
+        {
+            var d = activeNpcs[i];
+            if (d.npc == null) { activeNpcs.RemoveAt(i); continue; }
+            if (d.enemy != null && (d.enemy.enableFollowing || d.enemy.npcHelper != null && d.enemy.npcHelper.isInAttackMode)) continue;
+            if ((d.npc.transform.position - cachePlayerPosition).sqrMagnitude > _sqrDeactivationDistance) DeactiveNPCByIndex(i);
+        }
+    }
+
+    bool TryEnemySpawnPoint(out Vector3 pos)
+    {
+        if (predefinedPositions != null && predefinedPositions.Count > 0)
+        {
+            pos = GetValidPredefinedPosition();
+            if (pos != Vector3.zero) return true;
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 dir = Random.insideUnitCircle.normalized;
+            float r = Random.Range(minDistanceFromPlayer, Mathf.Max(minDistanceFromPlayer + 1f, activationDistance * 0.7f));
+            Vector3 candidate = cachePlayerPosition + new Vector3(dir.x, 0f, dir.y) * r;
+            if (!NavMesh.SamplePosition(candidate, out var hit, 6f, NavMesh.AllAreas)) continue;
+            if (IsVisible(hit.position) && i < 6) continue;
+            pos = hit.position;
+            successPositions.Add(pos);
+            if (successPositions.Count > 32) successPositions.RemoveAt(0);
+            return true;
+        }
+        // Reuse a position that worked before (keeps streaming alive in sparse NavMeshes).
+        for (int i = successPositions.Count - 1; i >= 0; i--)
+        {
+            if ((successPositions[i] - cachePlayerPosition).sqrMagnitude >= _sqrMinDistanceFromPlayer && !IsVisible(successPositions[i]))
+            {
+                pos = successPositions[i];
+                return true;
+            }
+        }
+        pos = Vector3.zero;
+        return false;
+    }
+
+    void SetInitialLocation(NPCSpawnData npcSpawnData, GameObject npc, Vector3 initialPosition)
+    {
+        Vector3 pos = initialPosition;
+        if (Physics.Raycast(initialPosition + Vector3.up * 5f, Vector3.down, out var hit, 20f, groundLayer, QueryTriggerInteraction.Ignore))
+            pos = hit.point;
+        pos.y += spawnHeightOffset;
+        npc.transform.SetParent(null);
+        npc.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+    }
+
+    void ActivateNPC(NPCSpawnData npcSpawnData, GameObject npc)
+    {
+        if (npcSpawnData.enemy != null)
+        {
+            npcSpawnData.enemy.nPCManager = this;
+            if (playerTransform != null) npcSpawnData.enemy.player = playerTransform;
+            if (playerScript != null) npcSpawnData.enemy.playerScript = playerScript;
+        }
+        npc.SetActive(true);
+        activeNpcs.Add(npcSpawnData);
+    }
+
+    /// <summary>Next predefined spawn point that is far enough from the player and off-screen.</summary>
+    Vector3 GetValidPredefinedPosition()
+    {
+        int n = predefinedPositions.Count;
+        for (int tries = 0; tries < n; tries++)
+        {
+            predefinedPositionsIndex = (predefinedPositionsIndex + 1) % n;
+            var t = predefinedPositions[predefinedPositionsIndex];
+            if (t == null) continue;
+            float sq = (t.position - cachePlayerPosition).sqrMagnitude;
+            if (sq < _sqrMinDistanceFromPlayer || sq > _sqrDeactivationDistance) continue;
+            if (IsVisible(t.position)) continue;
+            return t.position;
+        }
+        return Vector3.zero;
+    }
+
+    public void DeactiveNPCByIndex(int index)
+    {
+        if (index < 0 || index >= activeNpcs.Count) return;
+        var d = activeNpcs[index];
+        activeNpcs.RemoveAt(index);
+        if (d.npc == null) return;
+        d.npc.SetActive(false);
+        d.npc.transform.SetParent(poolRoot, false);
+        allNPCs.Enqueue(d);
+        npcPoolCount = allNPCs.Count;
+    }
+
+    /// <summary>Returns an Enemy NPC to the pool (safe to call more than once).</summary>
+    public void DeactiveNPC(GameObject npc)
+    {
+        if (npc == null) return;
+        int index = activeNpcs.FindIndex(x => x.npc == npc);
+        if (index >= 0) { DeactiveNPCByIndex(index); return; }
+        // Not streamed by this manager (placed in the scene): just hide it.
+        npc.SetActive(false);
     }
 
     void Prewarm()
@@ -125,9 +329,9 @@ public class NPCManager : MonoBehaviour
         int peds = 0, animals = 0, police = 0;
         foreach (var n in active)
         {
-            if (n.role == NPCRole.Animal) animals++;
-            else if (n.role == NPCRole.Police) police++;
-            else if (n.Vehicle == null && n.role != NPCRole.Follower) peds++;
+            if (n.role == PedRole.Animal) animals++;
+            else if (n.role == PedRole.Police) police++;
+            else if (n.Vehicle == null && n.role != PedRole.Follower) peds++;
         }
         ActivePolice = police;
 
@@ -219,7 +423,7 @@ public class NPCManager : MonoBehaviour
         for (int i = active.Count - 1; i >= 0; i--)
         {
             var n = active[i];
-            if (n == null || n.role != NPCRole.Police) continue;
+            if (n == null || n.role != PedRole.Police) continue;
             if (onlyOutOfSight && IsVisible(n.transform.position)) continue;
             Despawn(n);
         }
@@ -250,9 +454,9 @@ public class NPCManager : MonoBehaviour
     {
         GameObject go = null;
         int idx = ParseIndex(key);
-        if (key.StartsWith(KeyPed)) go = FromList(pedPrefabs, idx) ?? PrimitiveFactory.CreatePed(NPCRole.Civilian);
-        else if (key.StartsWith(KeyGang)) go = FromList(gangPrefabs, idx) ?? PrimitiveFactory.CreatePed(NPCRole.Gangster);
-        else if (key.StartsWith(KeyPolice)) go = FromList(policePrefabs, idx) ?? PrimitiveFactory.CreatePed(NPCRole.Police);
+        if (key.StartsWith(KeyPed)) go = FromList(pedPrefabs, idx) ?? PrimitiveFactory.CreatePed(PedRole.Civilian);
+        else if (key.StartsWith(KeyGang)) go = FromList(gangPrefabs, idx) ?? PrimitiveFactory.CreatePed(PedRole.Gangster);
+        else if (key.StartsWith(KeyPolice)) go = FromList(policePrefabs, idx) ?? PrimitiveFactory.CreatePed(PedRole.Police);
         else if (key.StartsWith(KeyAnimal)) go = FromList(animalPrefabs, idx) ?? PrimitiveFactory.CreateAnimal((AnimalNPCTree.AnimalKind)Random.Range(0, 3));
         if (go == null) return null;
         go.SetActive(false);
@@ -328,7 +532,17 @@ public class NPCManager : MonoBehaviour
     {
         float sq = radius * radius;
         foreach (var n in active)
-            if (n != null && n.role == NPCRole.Civilian && (n.transform.position - source).sqrMagnitude < sq)
+            if (n != null && n.role == PedRole.Civilian && (n.transform.position - source).sqrMagnitude < sq)
                 n.Panic(source);
+        foreach (var d in activeNpcs)
+        {
+            var e = d.enemy;
+            if (e == null || e.IsDead || (e.transform.position - source).sqrMagnitude >= sq) continue;
+            if (e.nPCRole != NPCRole.RunOnAttack && e.nPCRole != NPCRole.Innocent && e.nPCRole != NPCRole.DrunkMan) continue;
+            var cur = e.stateMachine.currentState;
+            if (cur == e.runState || cur == e.deathState || cur == e.driverIdleState) continue;
+            e.npcHelper.runAtLocation = e.transform.position + (e.transform.position - source).normalized * 25f;
+            e.stateMachine.ChangeState(e.runState);
+        }
     }
 }

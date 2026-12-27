@@ -1,59 +1,48 @@
 using UnityEngine;
 
-/// <summary>Two civilians walk up to each other, face each other and kiss.</summary>
-public class KissState_NPC : AmbientAnimState
+/// <summary>GF walks up to the player, faces them and plays the kiss animation.</summary>
+public class KissState_NPC : EnemyState
 {
-    const float meetDistance = 0.7f;
-    bool met;
+    float kissTime;
+    bool kissing;
 
-    public KissState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.KissState;
-    protected override int AnimBool => AnimParams.Kiss;
-    protected override float MinDuration => 4f;
-    protected override float MaxDuration => 6f;
+    public KissState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
 
     public override void Enter()
     {
-        met = false;
-        duration = Random.Range(MinDuration, MaxDuration);
-        if (npc.SocialPartner == null) { npc.ChangeState(NPCStateId.Idle); return; }
+        // The animator bool is raised only once the NPC is in front of the player.
+        animator = enemy.animator;
+        startTime = Time.time;
+        kissing = false;
+        kissTime = 3f;
+        enemy.npcHelper.isInteracting = true;
     }
 
-    public override void Tick()
+    public override void Update()
     {
-        var partner = npc.SocialPartner;
-        if (partner == null || partner.IsDead || partner.CurrentStateId != NPCStateId.KissState)
+        if (enemy.player == null) { stateMachine.ChangeState(enemy.idleState); return; }
+        if (!kissing)
         {
-            npc.ChangeState(NPCStateId.Idle);
-            return;
-        }
-
-        Vector3 to = partner.transform.position - npc.transform.position;
-        to.y = 0f;
-        if (!met)
-        {
-            if (to.magnitude > meetDistance + 0.1f)
+            if (enemy.distanceFromPlayer > 1.1f && Elapsed < 8f)
             {
-                // Each partner walks halfway.
-                npc.MoveTo(npc.transform.position + to * 0.5f - to.normalized * (meetDistance * 0.5f), npc.walkSpeed);
-                if (Elapsed > 6f) npc.ChangeState(NPCStateId.Idle);
+                MoveAgent(enemy.player.position + enemy.player.forward * 0.8f, WalkSpeed * 1.4f);
                 return;
             }
-            met = true;
-            npc.StopMoving();
-            npc.Anim.SafeSetBool(AnimBool, true);
-            enterTime = Time.time;
+            StopAgent();
+            kissing = true;
+            base.Enter();
         }
-        npc.FaceTowards(partner.transform.position);
-        if (Elapsed >= duration) npc.ChangeState(NPCStateId.Idle);
+        enemy.FaceTarget(enemy.player.position);
+        kissTime -= Time.deltaTime;
+        if (kissTime <= 0f)
+            stateMachine.ChangeState(enemy.enableFollowing ? (EnemyState)enemy.readyToFollowState : enemy.idleState);
     }
 
     public override void Exit()
     {
-        base.Exit();
-        npc.StopMoving();
-        var partner = npc.SocialPartner;
-        npc.SocialPartner = null;
-        if (partner != null && partner.SocialPartner == npc) partner.SocialPartner = null;
+        if (kissing) base.Exit();
+        kissing = false;
+        enemy.npcHelper.isInteracting = false;
+        StopAgent();
     }
 }

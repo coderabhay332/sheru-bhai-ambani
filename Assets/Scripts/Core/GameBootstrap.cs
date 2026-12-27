@@ -22,9 +22,9 @@ public static class GameBootstrap
 
     static void Ensure(Scene scene)
     {
-        if (scene.name == SceneLoader.GameWorldScene && Object.FindFirstObjectByType<WorldSetup>() == null)
+        if (scene.name == SceneLoader.GameWorldScene && Object.FindAnyObjectByType<WorldSetup>() == null)
             new GameObject("WorldSetup").AddComponent<WorldSetup>();
-        else if (scene.name == SceneLoader.MainMenuScene && Object.FindFirstObjectByType<MainMenuUI>() == null)
+        else if (scene.name == SceneLoader.MainMenuScene && Object.FindAnyObjectByType<MainMenuUI>() == null)
             new GameObject("MainMenu").AddComponent<MainMenuUI>();
     }
 }

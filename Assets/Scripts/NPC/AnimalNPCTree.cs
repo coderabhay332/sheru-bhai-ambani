@@ -28,7 +28,7 @@ public class AnimalNPCTree : NPCBase
 
     protected override void Awake()
     {
-        role = NPCRole.Animal;
+        role = PedRole.Animal;
         danceChance = prayChance = kissChance = 0f;
         weaponType = WeaponType.Unarmed;
         base.Awake();
@@ -54,14 +54,14 @@ public class AnimalNPCTree : NPCBase
 
     protected override void RegisterStates()
     {
-        Add(new Idle_NPC(this));
-        Add(new MoveState_NPC(this));
-        Add(new RunState_NPC(this));
-        Add(new AttackState_NPC(this));
-        Add(new HitState_NPC(this));
-        Add(new DeathState_NPC(this));
-        Add(new GettingUPState_NPC(this));
-        Add(new RecoveryState_NPC(this));
+        Add(new PedIdleState(this));
+        Add(new PedMoveState(this));
+        Add(new PedRunState(this));
+        Add(new PedAttackState(this));
+        Add(new PedHitState(this));
+        Add(new PedDeathState(this));
+        Add(new PedGettingUpState(this));
+        Add(new PedRecoveryState(this));
     }
 
     public override NPCStateId ChooseAmbientState() => NPCStateId.Move;
@@ -80,7 +80,7 @@ public class AnimalNPCTree : NPCBase
         if (kind == AnimalKind.Dog && aggressive && Time.time >= nextTerritoryCheck)
         {
             nextTerritoryCheck = Time.time + 1f;
-            var p = FindFirstObjectByType<PlayerController>();
+            var p = FindAnyObjectByType<PlayerController>();
             if (p != null && !p.IsInVehicle && CurrentState != null && CurrentState.IsAmbient &&
                 Vector3.Distance(p.transform.position, transform.position) < territoryRadius &&
                 Random.value < chaseChance)

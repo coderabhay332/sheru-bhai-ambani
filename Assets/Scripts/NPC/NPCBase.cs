@@ -13,7 +13,7 @@ using UnityEngine.AI;
 public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
 {
     [Header("Identity")]
-    public NPCRole role = NPCRole.Civilian;
+    public PedRole role = PedRole.Civilian;
     [Tooltip("Pool key. NPCManager sets this when spawning.")]
     public string poolKey;
 
@@ -63,7 +63,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     public float RunUntil { get; set; }
     public bool IsRagdoll { get; private set; }
     public bool IsHostileToPlayer { get; set; }
-    public virtual bool CanBeRecruited => role == NPCRole.Gangster && !IsDead && !IsHostileToPlayer && Leader == null;
+    public virtual bool CanBeRecruited => role == PedRole.Gangster && !IsDead && !IsHostileToPlayer && Leader == null;
 
     public NPCStateId CurrentStateId => current != null ? current.Id : NPCStateId.Idle;
     public NPCStateId PreviousStateId { get; private set; }
@@ -110,25 +110,25 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     /// <summary>Registers all states. Override to replace or add states.</summary>
     protected virtual void RegisterStates()
     {
-        Add(new Idle_NPC(this));
-        Add(new MoveState_NPC(this));
-        Add(new RunState_NPC(this));
-        Add(new AttackState_NPC(this));
-        Add(new HitState_NPC(this));
-        Add(new DeathState_NPC(this));
-        Add(new GettingUPState_NPC(this));
-        Add(new RecoveryState_NPC(this));
-        Add(new DanceState_NPC(this));
-        Add(new KissState_NPC(this));
-        Add(new PrayState_NPC(this));
-        Add(new SorryState_NPC(this));
-        Add(new PistolShootState_NPC(this));
-        Add(new RifleShootState_NPC(this));
-        Add(new SwordAttackState_NPC(this));
-        Add(new SwordRecoveryState_NPC(this));
-        Add(new DriveThrown_NPC(this));
-        Add(new DriverIdle_NPC(this));
-        Add(new ReadyToFollowState_NPC(this));
+        Add(new PedIdleState(this));
+        Add(new PedMoveState(this));
+        Add(new PedRunState(this));
+        Add(new PedAttackState(this));
+        Add(new PedHitState(this));
+        Add(new PedDeathState(this));
+        Add(new PedGettingUpState(this));
+        Add(new PedRecoveryState(this));
+        Add(new PedDanceState(this));
+        Add(new PedKissState(this));
+        Add(new PedPrayState(this));
+        Add(new PedSorryState(this));
+        Add(new PedPistolShootState(this));
+        Add(new PedRifleShootState(this));
+        Add(new PedSwordAttackState(this));
+        Add(new PedSwordRecoveryState(this));
+        Add(new PedDriveThrownState(this));
+        Add(new PedDriverIdleState(this));
+        Add(new PedReadyToFollowState(this));
     }
 
     protected void Add(NPCState s) => states[s.Id] = s;
@@ -143,7 +143,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
         Leader = null;
         LastAttacker = null;
         SocialPartner = null;
-        IsHostileToPlayer = role == NPCRole.Police && WantedSystem.Level > 0;
+        IsHostileToPlayer = role == PedRole.Police && WantedSystem.Level > 0;
         Vehicle = null;
         ExitRagdoll();
         spawnPosition = position;
@@ -204,7 +204,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     public virtual NPCStateId OnHitResponse()
     {
         if (Leader != null) return NPCStateId.ReadyToFollow;
-        if (LastAttacker != null && (role != NPCRole.Civilian || UnityEngine.Random.value < bravery))
+        if (LastAttacker != null && (role != PedRole.Civilian || UnityEngine.Random.value < bravery))
         {
             Target = LastAttacker;
             return CombatStateFor(weaponType);
@@ -259,7 +259,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     {
         if (IsDead) return;
         Leader = leader;
-        role = NPCRole.Follower;
+        role = PedRole.Follower;
         IsHostileToPlayer = false;
         ChangeState(NPCStateId.ReadyToFollow);
     }
@@ -267,7 +267,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     public void StopFollowing()
     {
         Leader = null;
-        if (role == NPCRole.Follower) role = NPCRole.Gangster;
+        if (role == PedRole.Follower) role = PedRole.Gangster;
         if (!IsDead) ChangeState(NPCStateId.Idle);
     }
 
@@ -277,7 +277,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
         if (mgr == null) return false;
         foreach (var other in mgr.ActiveNPCs)
         {
-            if (other == this || other.IsDead || other.role != NPCRole.Civilian) continue;
+            if (other == this || other.IsDead || other.role != PedRole.Civilian) continue;
             if (other.current == null || !other.current.IsAmbient || other.SocialPartner != null) continue;
             if ((other.transform.position - transform.position).sqrMagnitude > 9f) continue;
             SocialPartner = other;
@@ -300,17 +300,17 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
         Health -= damage;
         LastHitDirection = direction.sqrMagnitude > 0.001f ? direction.normalized : -transform.forward;
 
-        if (byPlayer && role != NPCRole.Follower)
+        if (byPlayer && role != PedRole.Follower)
         {
             IsHostileToPlayer = true;
-            WantedSystem.ReportCrime(role == NPCRole.Police ? CrimeType.AssaultPolice : CrimeType.Assault, transform.position, attacker);
+            WantedSystem.ReportCrime(role == PedRole.Police ? CrimeType.AssaultPolice : CrimeType.Assault, transform.position, attacker);
         }
 
         if (Health <= 0f)
         {
             Health = 0f;
             if (byPlayer)
-                WantedSystem.ReportCrime(role == NPCRole.Police ? CrimeType.KillPolice : CrimeType.Murder, transform.position, attacker);
+                WantedSystem.ReportCrime(role == PedRole.Police ? CrimeType.KillPolice : CrimeType.Murder, transform.position, attacker);
             Die();
             return;
         }
@@ -432,7 +432,7 @@ public class NPCBase : MonoBehaviour, IOnHIt, IAttackerAware
     {
         if (other == null || other == this) return false;
         if (Target == other.transform || LastAttacker == other.transform) return true;
-        if (role == NPCRole.Follower) return other.IsHostileToPlayer || other.Target == Leader;
+        if (role == PedRole.Follower) return other.IsHostileToPlayer || other.Target == Leader;
         return false;
     }
 

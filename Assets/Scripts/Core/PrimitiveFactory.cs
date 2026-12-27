@@ -129,22 +129,22 @@ public static class PrimitiveFactory
     }
 
     /// <summary>Pooled pedestrian/police/gang NPC. Returned inactive.</summary>
-    public static GameObject CreatePed(NPCRole role)
+    public static GameObject CreatePed(PedRole role)
     {
         var go = new GameObject(role + "_NPC");
         go.SetActive(false);
         Color body, head = new Color(Random.Range(0.55f, 0.8f), Random.Range(0.4f, 0.6f), Random.Range(0.3f, 0.45f));
         switch (role)
         {
-            case NPCRole.Police: body = new Color(0.75f, 0.65f, 0.4f); break; // khaki uniform
-            case NPCRole.Gangster: body = new Color(0.12f, 0.12f, 0.12f); break;
+            case PedRole.Police: body = new Color(0.75f, 0.65f, 0.4f); break; // khaki uniform
+            case PedRole.Gangster: body = new Color(0.12f, 0.12f, 0.12f); break;
             default: body = Color.white; break;
         }
         var bodyGo = CreateHumanoidBody(body, head);
         bodyGo.transform.SetParent(go.transform, false);
-        if (role == NPCRole.Police)
+        if (role == PedRole.Police)
             Part(PrimitiveType.Cube, bodyGo.transform, "Cap", new Vector3(0f, 1.87f, 0.02f), new Vector3(0.32f, 0.08f, 0.34f), new Color(0.6f, 0.5f, 0.25f));
-        if (role == NPCRole.Gangster)
+        if (role == PedRole.Gangster)
             Part(PrimitiveType.Cube, bodyGo.transform, "Bandana", new Vector3(0f, 1.8f, 0f), new Vector3(0.32f, 0.06f, 0.32f), new Color(0.8f, 0.1f, 0.1f));
 
         var col = go.AddComponent<CapsuleCollider>();
@@ -164,15 +164,15 @@ public static class PrimitiveFactory
         npc.role = role;
         switch (role)
         {
-            case NPCRole.Police:
+            case PedRole.Police:
                 npc.maxHealth = 120f; npc.aimAccuracy = 0.55f; npc.sightRange = 40f; npc.meleeDamage = 10f; break;
-            case NPCRole.Gangster:
+            case PedRole.Gangster:
                 npc.maxHealth = 110f; npc.weaponType = WeaponType.Sword; npc.danceChance = 0.02f; npc.prayChance = 0f; break;
             default:
                 npc.maxHealth = Random.Range(60f, 100f); npc.bravery = Random.Range(0f, 0.25f); break;
         }
 
-        if (role == NPCRole.Civilian)
+        if (role == PedRole.Civilian)
         {
             var cust = go.AddComponent<NPCCustomize>();
             var parts = new List<Renderer>();

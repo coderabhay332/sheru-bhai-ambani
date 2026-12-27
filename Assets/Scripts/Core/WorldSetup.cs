@@ -1,3 +1,4 @@
+using Akshat;
 using UnityEngine;
 
 /// <summary>
@@ -39,7 +40,7 @@ public class WorldSetup : MonoBehaviour
             else GameManager.EnsureInstance();
         }
         GameInput.Initialize();
-        if (FindFirstObjectByType<GameInputFrameReset>() == null)
+        if (FindAnyObjectByType<GameInputFrameReset>() == null)
             new GameObject("GameInput").AddComponent<GameInputFrameReset>();
 
         EnsureLighting();
@@ -144,7 +145,7 @@ public class WorldSetup : MonoBehaviour
 
     static void EnsureLighting()
     {
-        if (FindFirstObjectByType<Light>() == null)
+        if (FindAnyObjectByType<Light>() == null)
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;

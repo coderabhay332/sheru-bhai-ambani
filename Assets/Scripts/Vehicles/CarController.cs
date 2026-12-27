@@ -100,9 +100,19 @@ public class CarController : VehicleBase
         public float updateInterval = 0.05f;
     }
 
+    public enum CenterOfMassMode { Transform = 0, Parametric = 1 }
+
     [Header("Wheels")]
     public Wheel[] wheels = new Wheel[0];
+
+    [Header("Center of Mass")]
+    [Tooltip("Transform: use the centerOfMass transform. Parametric: derive it from the wheel layout.")]
+    public CenterOfMassMode centerOfMassMode = CenterOfMassMode.Transform;
     public Transform centerOfMass;
+    [Tooltip("Parametric mode: 0 = on the rear axle, 1 = on the front axle.")]
+    [Range(0.1f, 0.9f)] public float centerOfMassPosition = 0.5f;
+    [Tooltip("Parametric mode: height offset in wheel radii relative to the wheel centres (negative = lower).")]
+    [Range(-1f, 1f)] public float centerOfMassHeightOffset = -0.25f;
 
     [Header("Engine")]
     public float maxMotorTorque = 1600f;
@@ -168,8 +178,7 @@ public class CarController : VehicleBase
     protected override void Awake()
     {
         base.Awake();
-        if (centerOfMass != null) Body.centerOfMass = transform.InverseTransformPoint(centerOfMass.position);
-        else Body.centerOfMass = new Vector3(0f, 0.4f, 0.05f);
+        ApplyCenterOfMass();
         Body.interpolation = RigidbodyInterpolation.Interpolate;
         Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         NitroCharges = nitro.maxCharges;
@@ -177,6 +186,47 @@ public class CarController : VehicleBase
             if (g.physicMaterial != null) groundLookup[g.physicMaterial] = g;
         BuildWheelData();
     }
+
+    /// <summary>Applies the centre of mass according to <see cref="centerOfMassMode"/>.</summary>
+    public void ApplyCenterOfMass()
+    {
+        if (centerOfMassMode == CenterOfMassMode.Transform && centerOfMass != null)
+        {
+            Body.centerOfMass = transform.InverseTransformPoint(centerOfMass.position);
+            return;
+        }
+        float frontZ = float.MinValue, rearZ = float.MaxValue, ySum = 0f, rSum = 0f;
+        int n = 0;
+        foreach (var w in wheels)
+        {
+            if (w.wheelCollider == null) continue;
+            Vector3 local = transform.InverseTransformPoint(w.wheelCollider.transform.position);
+            frontZ = Mathf.Max(frontZ, local.z);
+            rearZ = Mathf.Min(rearZ, local.z);
+            ySum += local.y;
+            rSum += w.wheelCollider.radius;
+            n++;
+        }
+        if (n == 0)
+        {
+            Body.centerOfMass = centerOfMass != null ? transform.InverseTransformPoint(centerOfMass.position) : new Vector3(0f, 0.4f, 0.05f);
+            return;
+        }
+        float z = Mathf.Lerp(rearZ, frontZ, centerOfMassPosition);
+        float y = ySum / n + centerOfMassHeightOffset * (rSum / n);
+        Body.centerOfMass = new Vector3(0f, y, z);
+    }
+
+    /// <summary>Last throttle input applied (-1 reverse .. 1 forward).</summary>
+    public float AccelInput { get; private set; }
+    /// <summary>Last brake input applied (0..1).</summary>
+    public float BrakeInput { get; private set; }
+    /// <summary>Last steering input applied (-1..1).</summary>
+    public float SteerInput { get; private set; }
+    /// <summary>Whether the handbrake was held during the last physics step.</summary>
+    public bool HandbrakeInput { get; private set; }
+    /// <summary>Current speed in km/h.</summary>
+    public float CurrentSpeed => SpeedKmh;
 
     public void BuildWheelData()
     {
@@ -202,6 +252,10 @@ public class CarController : VehicleBase
 
         ReadDriverInput(out float throttle, out float steerInput, out float brakeInput, out bool handbrake, out bool nitroHeld);
         if (IsDestroyed) { throttle = 0f; brakeInput = 1f; }
+        AccelInput = throttle;
+        BrakeInput = brakeInput;
+        SteerInput = steerInput;
+        HandbrakeInput = handbrake;
 
         UpdateNitro(nitroHeld && throttle > 0.1f);
 

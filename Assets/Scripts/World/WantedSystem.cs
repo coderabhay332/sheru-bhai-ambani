@@ -187,7 +187,7 @@ public class WantedSystem : MonoBehaviour
 
     void Update()
     {
-        if (player == null) player = FindFirstObjectByType<PlayerController>();
+        if (player == null) player = FindAnyObjectByType<PlayerController>();
         if (level == 0 || player == null) return;
         if (player.Health != null && player.Health.IsDead) return;
 
@@ -229,16 +229,16 @@ public class WantedSystem : MonoBehaviour
         Transform pt = player.transform;
         foreach (var n in mgr.ActiveNPCs)
         {
-            if (n == null || n.role != NPCRole.Police || n.IsDead || n.IsRagdoll) continue;
+            if (n == null || n.role != PedRole.Police || n.IsDead || n.IsRagdoll) continue;
             if (n.CanSee(pt)) return true;
         }
         return false;
     }
 
-    static bool AnyPoliceWithin(Vector3 pos, float radius) => AnyRoleWithin(NPCRole.Police, pos, radius);
-    static bool AnyCivilianWithin(Vector3 pos, float radius) => AnyRoleWithin(NPCRole.Civilian, pos, radius);
+    static bool AnyPoliceWithin(Vector3 pos, float radius) => AnyRoleWithin(PedRole.Police, pos, radius);
+    static bool AnyCivilianWithin(Vector3 pos, float radius) => AnyRoleWithin(PedRole.Civilian, pos, radius);
 
-    static bool AnyRoleWithin(NPCRole role, Vector3 pos, float radius)
+    static bool AnyRoleWithin(PedRole role, Vector3 pos, float radius)
     {
         var mgr = NPCManager.Instance;
         if (mgr == null) return false;

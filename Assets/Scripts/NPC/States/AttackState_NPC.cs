@@ -1,41 +1,81 @@
 using UnityEngine;
 
-/// <summary>Chase the target and punch when in range.</summary>
-public class AttackState_NPC : NPCState
+/// <summary>Runs at the player and punches (fighters, drunks, zombies).</summary>
+public class AttackState_NPC : EnemyState
 {
+    float attackTimer;
+    bool performedAttack;
+    float swingStart;
     float repathTime;
 
-    public AttackState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.Attack;
+    const float Reach = 1.6f;
+    const float Cooldown = 1.2f;
+    const float HitDelay = 0.35f;
 
-    public override void Tick()
+    public AttackState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
+
+    public override void Enter()
     {
-        var t = npc.Target;
-        if (!NPCBase.IsTargetAlive(t)) { npc.Target = null; npc.ChangeState(NPCStateId.Idle); return; }
+        base.Enter();
+        enemy.npcHelper.isInAttackMode = true;
+        attackTimer = 0.2f;
+        performedAttack = true;
+        SetFloat("AttackBlendIndex", (float)RoleAnimIndex());
+    }
 
-        Vector3 to = t.position - npc.transform.position;
-        float dist = to.magnitude;
-        if (dist > npc.loseTargetRange) { npc.Target = null; npc.ChangeState(NPCStateId.Idle); return; }
+    public override void Update()
+    {
+        base.Update();
+        var ps = enemy.playerScript;
+        if (enemy.player == null || (ps != null && ps.died)) { Disengage(); return; }
+        if (enemy.distanceFromPlayer > 35f) { Disengage(); return; }
 
-        if (dist > npc.attackRange)
+        Vector3 target = enemy.GetActivePlayerTarget();
+        bool inVehicle = ps != null && ps.playerInsideCar;
+        float reach = inVehicle ? Reach + 1.2f : Reach;
+
+        if (enemy.distanceFromPlayer > reach)
         {
             if (Time.time >= repathTime)
             {
                 repathTime = Time.time + 0.25f;
-                npc.MoveTo(t.position, npc.runSpeed);
+                MoveAgent(target, IsZombie ? WalkSpeed * 1.4f : RunSpeed);
             }
             return;
         }
 
-        npc.StopMoving();
-        npc.FaceTowards(t.position);
-        if (npc.AttackReady && Vector3.Angle(npc.transform.forward, new Vector3(to.x, 0f, to.z)) < 30f)
+        StopAgent();
+        enemy.FaceTarget(target);
+        attackTimer -= Time.deltaTime;
+        if (attackTimer <= 0f)
         {
-            npc.ConsumeAttack(npc.attackCooldown);
-            npc.Anim.SafeSetTrigger(AnimParams.Attack);
-            npc.DoMeleeHit(npc.meleeDamage, 0.3f, npc.attackRange * 0.7f, 0.8f);
+            attackTimer = Cooldown + Random.Range(0f, 0.4f);
+            performedAttack = false;
+            swingStart = Time.time;
+            animator.SafeSetTrigger(AnimParams.Punch);
+        }
+        if (!performedAttack && Time.time - swingStart >= HitDelay)
+        {
+            performedAttack = true;
+            if (enemy.distanceFromPlayer <= reach + 0.3f && ps != null)
+            {
+                if (inVehicle && ps.Controller != null && ps.Controller.CurrentVehicle != null)
+                    ps.Controller.CurrentVehicle.OnHit(5f, ps.Controller.CurrentVehicle.transform.position - enemy.transform.position);
+                else
+                    ps.TakeDamage(IsZombie ? 12f : 8f, enemy, false, enemy.transform, true);
+            }
         }
     }
 
-    public override void Exit() => npc.StopMoving();
+    void Disengage()
+    {
+        enemy.npcHelper.isInAttackMode = false;
+        stateMachine.ChangeState(enemy.idleState);
+    }
+
+    public override void Exit()
+    {
+        base.Exit();
+        StopAgent();
+    }
 }

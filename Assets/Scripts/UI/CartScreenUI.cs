@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Akshat;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,7 +24,7 @@ public class CartScreenUI : MonoBehaviour
 
     void Awake()
     {
-        if (catalog == null) catalog = UiCarSpawner.Instance != null ? UiCarSpawner.Instance : FindFirstObjectByType<UiCarSpawner>();
+        if (catalog == null) catalog = UiCarSpawner.Instance != null ? UiCarSpawner.Instance : FindAnyObjectByType<UiCarSpawner>();
         if (catalog == null)
         {
             // Menus have no world spawner; create a catalogue-only instance.

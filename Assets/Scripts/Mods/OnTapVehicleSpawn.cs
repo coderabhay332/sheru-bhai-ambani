@@ -1,3 +1,4 @@
+using Akshat;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,7 +28,7 @@ public class OnTapVehicleSpawn : MonoBehaviour
         {
             var c = (Character)index;
             if (GameManager.Instance != null) GameManager.Instance.SetCharacter(c);
-            var player = FindFirstObjectByType<PlayerController>();
+            var player = FindAnyObjectByType<PlayerController>();
             if (player != null)
             {
                 var data = CharacterData.Load(c);

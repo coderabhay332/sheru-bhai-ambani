@@ -1,29 +1,68 @@
 using UnityEngine;
 
-/// <summary>Stand still for a few seconds, then pick an ambient activity.</summary>
-public class Idle_NPC : NPCState
+/// <summary>Standing idle. Picks the next activity by role: chase (zombies), follow (GF), patrol or wander.</summary>
+public class Idle_NPC : EnemyState
 {
-    float duration;
+    float idleDuration;
 
-    public Idle_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.Idle;
-    public override bool IsAmbient => true;
+    public Idle_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
 
     public override void Enter()
     {
-        npc.StopMoving();
-        duration = Random.Range(1.5f, 5f);
+        base.Enter();
+        StopAgent();
+        SetIdleBehavior();
+        idleDuration = enemy.isPatrolling ? Random.Range(1f, 2.5f) : Random.Range(2f, 6f);
     }
 
-    public override void Tick()
+    public override void Update()
     {
-        if (npc.Vehicle != null) { npc.ChangeState(NPCStateId.DriverIdle); return; }
-        if (npc.Leader != null) { npc.ChangeState(NPCStateId.ReadyToFollow); return; }
-        if (npc.Target != null && NPCBase.IsTargetAlive(npc.Target) && npc.CanSee(npc.Target))
+        base.Update();
+        if (IsZombie) ZombieIdleState();
+        else InGeneralIdleState();
+    }
+
+    void ZombieIdleState()
+    {
+        if (enemy.player != null && enemy.distanceFromPlayer < 25f)
         {
-            npc.EngageTarget(npc.Target);
+            stateMachine.ChangeState(enemy.attackState);
             return;
         }
-        if (Elapsed >= duration) npc.ChangeState(npc.ChooseAmbientState());
+        if (Elapsed >= idleDuration) stateMachine.ChangeState(enemy.moveState);
     }
+
+    void InGeneralIdleState()
+    {
+        var helper = enemy.npcHelper;
+        if (enemy.nPCRole == NPCRole.Driver && enemy.transform.parent != null)
+        {
+            stateMachine.ChangeState(enemy.driverIdleState);
+            return;
+        }
+        if (enemy.enableFollowing)
+        {
+            stateMachine.ChangeState(enemy.readyToFollowState);
+            return;
+        }
+        if (helper.isInAttackMode && enemy.distanceFromPlayer < 60f)
+        {
+            stateMachine.ChangeState(CombatStateForRole());
+            return;
+        }
+        if (Elapsed < idleDuration) return;
+        if (!enemy.isPatrolling && enemy.nPCRole != NPCRole.Police && enemy.nPCRole != NPCRole.Military)
+        {
+            float r = Random.value;
+            if (r < 0.05f) { stateMachine.ChangeState(enemy.danceState); return; }
+            if (r < 0.08f) { stateMachine.ChangeState(enemy.prayState); return; }
+        }
+        stateMachine.ChangeState(enemy.moveState);
+    }
+
+    public override void Exit() => base.Exit();
+
+    void SetIdleBehavior() => SetIdleBehaviorByRole(RoleAnimIndex());
+
+    void SetIdleBehaviorByRole(AnimRoleIndex animRoleIndex) => SetFloat("IdleBlendIndex", (float)animRoleIndex);
 }

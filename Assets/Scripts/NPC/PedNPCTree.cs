@@ -26,8 +26,8 @@ public class PedNPCTree : NPCBase
     protected override void Awake()
     {
         base.Awake();
-        if (role == NPCRole.Police) { walkSpeed = 1.8f; runSpeed = 5.8f; bravery = 1f; }
-        if (role == NPCRole.Gangster) { bravery = 1f; }
+        if (role == PedRole.Police) { walkSpeed = 1.8f; runSpeed = 5.8f; bravery = 1f; }
+        if (role == PedRole.Gangster) { bravery = 1f; }
     }
 
     void OnEnable()
@@ -61,16 +61,16 @@ public class PedNPCTree : NPCBase
 
         switch (role)
         {
-            case NPCRole.Police: ThinkPolice(); break;
-            case NPCRole.Gangster: ThinkGangster(); break;
-            case NPCRole.Civilian: ThinkCivilian(); break;
+            case PedRole.Police: ThinkPolice(); break;
+            case PedRole.Gangster: ThinkGangster(); break;
+            case PedRole.Civilian: ThinkCivilian(); break;
         }
     }
 
     void CachePlayer()
     {
         if (player != null) return;
-        var pc = FindFirstObjectByType<PlayerController>();
+        var pc = FindAnyObjectByType<PlayerController>();
         if (pc == null) return;
         player = pc.transform;
         playerHealth = pc.Health;
@@ -130,7 +130,7 @@ public class PedNPCTree : NPCBase
 
     void HandleWantedChanged(int level)
     {
-        if (role == NPCRole.Police && level == 0 && !IsDead)
+        if (role == PedRole.Police && level == 0 && !IsDead)
         {
             IsHostileToPlayer = false;
             if (Target != null) { Target = null; ChangeState(NPCStateId.Idle); }
@@ -159,7 +159,7 @@ public class PedNPCTree : NPCBase
     void HandleCrime(CrimeType crime, Vector3 position, Transform perpetrator)
     {
         if (IsDead || !isActiveAndEnabled || perpetrator == transform) return;
-        if (role != NPCRole.Civilian || Vehicle != null) return;
+        if (role != PedRole.Civilian || Vehicle != null) return;
         float d = Vector3.Distance(transform.position, position);
         if (d > witnessRange) return;
         bool isGunshot = crime == CrimeType.Gunshot;
@@ -205,7 +205,7 @@ public class PedNPCTree : NPCBase
 
     public override NPCStateId OnHitResponse()
     {
-        if (role == NPCRole.Police && LastAttacker != null)
+        if (role == PedRole.Police && LastAttacker != null)
         {
             Target = LastAttacker;
             return CombatStateFor(weaponType == WeaponType.Unarmed && WantedSystem.Level >= 2 ? WeaponType.Pistol : weaponType);
@@ -217,6 +217,6 @@ public class PedNPCTree : NPCBase
     {
         if (base.IsEnemy(other)) return true;
         // Police fight hostile gang members who attack them.
-        return role == NPCRole.Police && other.role == NPCRole.Gangster && other.Target == transform;
+        return role == PedRole.Police && other.role == PedRole.Gangster && other.Target == transform;
     }
 }

@@ -1,47 +1,47 @@
 using UnityEngine;
 
-/// <summary>Knocked down (ragdoll), lie for a moment, stand up, then Recovery.</summary>
-public class GettingUPState_NPC : NPCState
+/// <summary>Stands back up after a ragdoll / knockdown, then reacts according to role.</summary>
+public class GettingUPState_NPC : EnemyState
 {
-    public float lieTime = 1.6f;
-    public float getUpTime = 1.0f;
-    bool standing;
+    const float GetUpDuration = 1.6f;
 
-    public GettingUPState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.GettingUp;
+    public GettingUPState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
 
     public override void Enter()
     {
-        standing = false;
-        if (!npc.IsRagdoll) npc.EnterRagdoll(npc.LastHitDirection * 4f + Vector3.up * 2f);
-    }
-
-    public override void Tick()
-    {
-        if (!standing)
+        var rb = enemy.Ragdoll;
+        if (rb != null) rb.DisableRagdoll();
+        else if (enemy.agent != null && !enemy.agent.enabled && UnityEngine.AI.NavMesh.SamplePosition(enemy.transform.position, out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas))
         {
-            // Wait until the body has settled and the lie time has passed.
-            bool settled = npc.Body.isKinematic || npc.Body.linearVelocity.sqrMagnitude < 0.2f;
-            if (Elapsed >= lieTime && settled)
-            {
-                npc.ExitRagdoll();
-                npc.Anim.SafeSetTrigger(AnimParams.GetUp);
-                standing = true;
-                enterTime = Time.time;
-            }
-            else if (Elapsed > lieTime + 4f)
-            {
-                npc.ExitRagdoll();
-                standing = true;
-                enterTime = Time.time;
-            }
-            return;
+            enemy.agent.enabled = true;
+            enemy.agent.Warp(hit.position);
         }
-        if (Elapsed >= getUpTime) npc.ChangeState(NPCStateId.Recovery);
+        base.Enter();
+        StopAgent();
+        animator.SafeSetTrigger(AnimParams.GetUp);
     }
 
-    public override void Exit()
+    public override void Update()
     {
-        if (npc.IsRagdoll && !npc.IsDead) npc.ExitRagdoll();
+        base.Update();
+        if (Elapsed < GetUpDuration) return;
+        if (enemy.IsDead) { stateMachine.ChangeState(enemy.deathState); return; }
+        switch (enemy.nPCRole)
+        {
+            case NPCRole.RunOnAttack:
+            case NPCRole.Innocent:
+            case NPCRole.Driver:
+                stateMachine.ChangeState(enemy.runState);
+                break;
+            case NPCRole.GF:
+                stateMachine.ChangeState(enemy.enableFollowing ? (EnemyState)enemy.readyToFollowState : enemy.idleState);
+                break;
+            default:
+                enemy.npcHelper.isInAttackMode = true;
+                stateMachine.ChangeState(CombatStateForRole());
+                break;
+        }
     }
+
+    public override void Exit() => base.Exit();
 }

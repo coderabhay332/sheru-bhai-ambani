@@ -31,3 +31,9 @@ public static class HitUtility
         return true;
     }
 }
+
+/// <summary>Targets that react specially to sword hits (original IL2CPP interface).</summary>
+public interface IOnAttackSword
+{
+    void OnAttackSword(float damage);
+}

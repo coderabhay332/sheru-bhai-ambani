@@ -37,6 +37,8 @@ public abstract class VehicleBase : MonoBehaviour, IOnHIt
     public bool IsPlayerDriven => PlayerDriver != null;
     /// <summary>Set while the player walks to the door, so an NPC driver stops and waits.</summary>
     public bool HoldForEntry { get; set; }
+    /// <summary>Set by AI controllers (CarAIControl, BikeDriving navigation) that drive without an NPC driver.</summary>
+    public bool AIControlled { get; set; }
 
     /// <summary>Forward speed in km/h (absolute).</summary>
     public float SpeedKmh => Body != null ? Body.linearVelocity.magnitude * 3.6f : 0f;
@@ -156,7 +158,7 @@ public abstract class VehicleBase : MonoBehaviour, IOnHIt
             throttle = aiThrottle;
             steer = aiSteer;
             brake = aiBrake;
-            handbrake = aiHandbrake || NPCDriver == null;
+            handbrake = aiHandbrake || (NPCDriver == null && !AIControlled);
             nitro = false;
         }
     }

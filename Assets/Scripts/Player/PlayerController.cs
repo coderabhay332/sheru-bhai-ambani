@@ -86,6 +86,9 @@ public class PlayerController : MonoBehaviour
     Collider[] ragdollColliders;
     Rigidbody fallbackRagdoll;
     CapsuleCollider fallbackCollider;
+    AdvancePlayerAttacks advancedAttacks;
+    /// <summary>Animator of the current character body.</summary>
+    public Animator BodyAnimator => animator;
     static readonly Collider[] overlap = new Collider[32];
 
     void Awake()
@@ -95,6 +98,7 @@ public class PlayerController : MonoBehaviour
         mover = GetComponent<MovePlayerToCarLocation>();
         animator = GetComponentInChildren<Animator>();
         CacheBody();
+        if (GetComponent<Akshat.Player>() == null) gameObject.AddComponent<Akshat.Player>();
         if (weaponHoldPoint == null) weaponHoldPoint = FindHoldPoint();
     }
 
@@ -262,7 +266,12 @@ public class PlayerController : MonoBehaviour
         var w = CurrentWeapon;
         if (w == null)
         {
-            if (GameInput.Pressed(GameInput.Attack)) Melee();
+            if (GameInput.Pressed(GameInput.Attack))
+            {
+                if (advancedAttacks == null) advancedAttacks = GetComponent<AdvancePlayerAttacks>();
+                if (advancedAttacks != null && advancedAttacks.isActiveAndEnabled) advancedAttacks.Attack();
+                else Melee();
+            }
             return;
         }
 

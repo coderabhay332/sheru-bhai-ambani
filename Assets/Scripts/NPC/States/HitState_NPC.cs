@@ -1,29 +1,40 @@
 using UnityEngine;
 
-/// <summary>Short stagger with knockback, then Recovery.</summary>
-public class HitState_NPC : NPCState
+/// <summary>Flinch animation with a delayed scream, then recovery.</summary>
+public class HitState_NPC : EnemyState
 {
-    public float staggerTime = 0.5f;
+    float timeToChangeState;
+    float screamDelayTime;
+    bool screamed;
 
-    public HitState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.Hit;
+    public HitState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
 
     public override void Enter()
     {
-        npc.StopMoving();
-        npc.Anim.SafeSetTrigger(AnimParams.Hit);
-        Vector3 push = npc.LastHitDirection;
-        push.y = 0f;
-        if (push.sqrMagnitude > 0.001f && npc.AgentReady)
-        {
-            Vector3 dest = npc.transform.position + push.normalized * 0.6f;
-            Quaternion face = Quaternion.LookRotation(-push.normalized);
-            npc.SmoothMoveToFinalPosition(dest, face, 0.2f);
-        }
+        base.Enter();
+        StopAgent();
+        timeToChangeState = 0.65f;
+        screamDelayTime = 0.15f;
+        screamed = false;
+        SetFloat("HitReactionIndex", Random.Range(0, 4));
+        animator.SafeSetTrigger(AnimParams.Hit);
     }
 
-    public override void Tick()
+    public override void Update()
     {
-        if (Elapsed >= staggerTime) npc.ChangeState(NPCStateId.Recovery);
+        base.Update();
+        if (!screamed && Elapsed >= screamDelayTime)
+        {
+            screamed = true;
+            if (enemy.nPCRole == NPCRole.Innocent || enemy.nPCRole == NPCRole.RunOnAttack || enemy.nPCRole == NPCRole.GF)
+                enemy.Scream();
+        }
+        if (Elapsed >= timeToChangeState) stateMachine.ChangeState(enemy.recoveryState);
+    }
+
+    public override void Exit()
+    {
+        base.Exit();
+        enemy.npcHelper.isHit = false;
     }
 }

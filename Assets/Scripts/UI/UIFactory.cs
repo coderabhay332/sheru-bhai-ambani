@@ -118,7 +118,7 @@ public static class UIFactory
 
     public static void EnsureEventSystem()
     {
-        if (EventSystem.current != null || UnityEngine.Object.FindFirstObjectByType<EventSystem>() != null) return;
+        if (EventSystem.current != null || UnityEngine.Object.FindAnyObjectByType<EventSystem>() != null) return;
         var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         UnityEngine.Object.DontDestroyOnLoad(es);
     }

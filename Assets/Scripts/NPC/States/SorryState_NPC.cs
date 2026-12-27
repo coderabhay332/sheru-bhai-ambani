@@ -1,25 +1,27 @@
-/// <summary>Bumped by the player: face them, apologise, carry on.</summary>
-public class SorryState_NPC : NPCState
-{
-    public float duration = 1.6f;
+using UnityEngine;
 
-    public SorryState_NPC(NPCBase owner) : base(owner) { }
-    public override NPCStateId Id => NPCStateId.SorryState;
-    public override bool IsAmbient => true;
+/// <summary>Apologises to the player (after bumping into them or being shouted at).</summary>
+public class SorryState_NPC : EnemyState
+{
+    float praytimer;
+
+    public SorryState_NPC(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(enemy, stateMachine, animBoolName) { }
 
     public override void Enter()
     {
-        npc.StopMoving();
-        npc.Anim.SafeSetTrigger(AnimParams.Sorry);
+        base.Enter();
+        StopAgent();
+        praytimer = 2.5f;
     }
 
-    public override void Tick()
+    public override void Update()
     {
-        if (npc.Target != null) npc.FaceTowards(npc.Target.position);
-        if (Elapsed >= duration)
-        {
-            npc.Target = null;
-            npc.ChangeState(NPCStateId.Idle);
-        }
+        base.Update();
+        if (enemy.player != null) enemy.FaceTarget(enemy.player.position);
+        praytimer -= Time.deltaTime;
+        if (praytimer > 0f) return;
+        stateMachine.ChangeState(enemy.enableFollowing ? (EnemyState)enemy.readyToFollowState : enemy.idleState);
     }
+
+    public override void Exit() => base.Exit();
 }
